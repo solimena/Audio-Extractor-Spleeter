@@ -43,6 +43,26 @@ def test_languages_declared_match_tables():
     assert set(ui.LANGS) == set(ui.STRINGS) == set(ui.STEM_LABELS)
 
 
+def test_supported_languages():
+    assert list(ui.LANGS) == ["en", "it", "de", "fr", "es", "pt"]
+
+
+def test_translations_are_actually_translated():
+    # Guards against pasting English text into another language by mistake.
+    for lang in ui.LANGS:
+        if lang == "en":
+            continue
+        for key in ("title", "subtitle", "go", "err_failed", "stage_separate", "legal"):
+            assert ui.STRINGS[lang][key] != ui.STRINGS["en"][key], f"{lang}.{key} is still English"
+
+
+@pytest.mark.parametrize("lang", list(ui.LANGS))
+def test_every_language_renders_a_full_result_and_error(lang):
+    out = ui.render_result_html(lang, {"Song": [("vocals", None), ("no_vocals", None)]}, 65)
+    assert ui.stem_label(lang, "vocals") in out and "1 min 5 s" in out
+    assert ui.tr(lang, "err_failed") in ui.render_error_html(lang, "err_failed").replace("&#x27;", "'")
+
+
 def test_no_empty_strings():
     for lang, table in ui.STRINGS.items():
         for key, text in table.items():
@@ -302,6 +322,17 @@ def test_ui_empty_and_invalid_url_never_reach_the_pipeline(make_ui):
     assert "look valid" in u.status.value
     assert calls.pipeline == []
     assert not u.go.disabled
+
+
+@pytest.mark.parametrize("lang", list(ui.LANGS))
+def test_ui_can_start_and_switch_to_every_language(make_ui, lang):
+    u, _ = make_ui()
+    u.stems.value = 6
+    u.lang.value = lang
+    assert u.go.description == ui.tr(lang, "go")
+    assert u.stems.value == 6 and ui.tr(lang, "hint_6") in u.hint.value.replace("&#x27;", "'")
+    u2, _ = make_ui(default_lang=lang)
+    assert u2.go.description == ui.tr(lang, "go")
 
 
 def test_ui_error_messages_are_translated(make_ui):
