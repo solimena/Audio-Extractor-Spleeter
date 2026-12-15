@@ -6,68 +6,50 @@ A Python-based tool to extract and process audio from videos or music files, pow
 
 ## ✨ Features
 
-1. **Input Options**:
-   - Process audio from:
-     - **YouTube URLs**
-     - **Direct audio URLs**
-     - **Uploaded local files** (video: `.mp4`, `.mov`, audio: `.wav`, `.mp3`, `.aif`, `.aiff`).
-   - Choose one input method per session.
-  
-![Input Interface](audio_interface.png)
+1. **Input options**: YouTube URLs, direct audio/video URLs, or uploaded local files (audio such as `.wav .mp3 .m4a .flac .ogg .aiff`, video such as `.mp4 .mov .mkv .webm`). Everything is converted to 44.1 kHz stereo WAV first.
 
-2. **Flexible Separation**:
-   - **2 stems** (default): Vocals + Accompaniment.
-   - **5 stems** (optional): Vocals, Drums, Bass, Piano, and Other.
+2. **Separation with [Demucs](https://github.com/facebookresearch/demucs)** (htdemucs):
+   - **2 stems**: vocals + backing track (default)
+   - **4 stems**: vocals, drums, bass, other
+   - **6 stems**: vocals, drums, bass, guitar, piano, other
+3. **Output**: WAV, or MP3 (44.1 kHz, 192 kbps). One folder per song, bundled in a ZIP.
+4. **Modern interface**: three clear steps, a progress bar, audio previews of every stem and a one-click ZIP download. Available in **English, Italian, German, French, Spanish, Portuguese, Chinese (Simplified) and Arabic (right to left)**. It starts in your browser language, or in English if that language is not available (to add another language, add one block of texts in `audio_extractor_ui.py`; a test checks that none is missing), with a **dark** (default) or **light** theme, both switchable from the top of the interface.
+5. **Tested**: the processing logic (`audio_extractor.py`) and the interface logic (`audio_extractor_ui.py`) are covered by an automated test suite.
 
-3. **Output Formats**:
-   - Default: High-quality **WAV**.
-   - Optional: Compact **MP3** (44100 Hz, 192 kbps).
-
-4. **Bundled ZIP Downloads**:
-   - Processed files are automatically packaged into a ZIP for easy downloading.
-
-5. **Run Anywhere**:
-   - Use in **Google Colab** with a GUI.
-   - Integrate into your own Python projects — only a CPU is required, no GPU needed.
+> Spleeter was replaced by Demucs: Spleeter is no longer maintained and its TensorFlow/NumPy requirements break on current Colab. A GPU runtime (Colab: *Runtime > Change runtime type*) is much faster; CPU works too.
 
 ---
 
-## 🛠️ How to Use
+## 🛠️ How to use
 
-### **1. Using in Google Colab**
-1. Open the Colab notebook from [here](https://github.com/solimena/Audio-Extractor-Spleeter/blob/main/Audio_Extractor_and_Spleeter.ipynb) or via link [Colab Public file](https://colab.research.google.com/drive/1nvtp_UJF2QqtGamPlJHJx9aUSgyOtGMs?usp=sharing)
-2. Run the setup cells to install required dependencies.
-3. Choose your input method:
-   - **Use URL**: Enter a YouTube or direct audio URL.
-   - **Upload File**: Select a local file via the upload widget.
-4. Select processing options:
-   - **Stems**: Default (2 stems) or advanced (5 stems).
-   - **Download as MP3**: Check this option for MP3 outputs.
-5. Click the **Process** button to extract, separate, and download the processed ZIP.
+### 1. Google Colab
+1. Open `Audio_Extractor_and_Spleeter.ipynb` in [Colab](https://colab.research.google.com/github/solimena/Audio-Extractor-Spleeter/blob/main/Audio_Extractor_and_Spleeter.ipynb).
+2. Run the setup cell, then the interface cell. The language is picked from your browser. To force one, or to start in the light theme, change `default_lang="it"` (also `en`, `de`, `fr`, `es`, `pt`, `zh`, `ar`) / `default_theme="light"` in the second cell.
+3. Choose link or file, the number of stems and the format, then press **Separate audio** and listen to the previews.
+4. Press **Download ZIP**.
 
-### **2. Using in Your Own Python Program**
-- Clone the repository and integrate the provided Python code.
-- Modify the functions as needed for batch processing or custom workflows.
-- Example entry points:
-  - `download_and_extract_audio()`
-  - `separate_audio()`
-  - `convert_to_mp3()`
+### 2. In your own Python code
+```python
+import audio_extractor as ae
 
-> **Note**: This project only requires a CPU for all operations. No GPU is needed.
+zip_path = ae.run_pipeline("https://youtu.be/...", stems=4, as_mp3=False,
+                           work_dir="work", zip_dir=".")
+```
+Building blocks: `prepare_input()`, `separate_audio()`, `convert_to_mp3()`, `create_zip()`.
+Requires `ffmpeg` on the PATH and `pip install yt-dlp "demucs>=4.1.0"`.
+
+### 3. Run the tests
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+Demucs and yt-dlp are faked in the tests, so they run in seconds without a GPU or internet. Tests that need `ffmpeg` are skipped if it is not installed.
 
 ---
 
-## 🧠 How It Works
+## 🧠 How it works
 
-**Spleeter** uses deep learning to separate audio into stems:
-
-- **Model Architecture**: A convolutional neural network (CNN) trained on a large dataset of music tracks.
-- **Spectrogram-Based Processing**:
-  - Audio is converted into a spectrogram (a visual representation of frequency over time).
-  - The model predicts which parts of the spectrogram belong to each stem.
-  - Stems are reconstructed into separate audio files.
-
-For more details, visit the [Spleeter GitHub page](https://github.com/deezer/spleeter).
+Demucs (Hybrid Transformer Demucs) works on both the waveform and the spectrogram and predicts each stem. Details: [Demucs](https://github.com/facebookresearch/demucs).
 
 ---
 
@@ -82,13 +64,11 @@ For more details, visit the [Spleeter GitHub page](https://github.com/deezer/spl
 
 ## 📦 Dependencies
 
-This project relies on the following tools and libraries:
-1. **[yt-dlp](https://github.com/yt-dlp/yt-dlp)** (MIT License): For downloading videos or audio from YouTube.
-2. **[Spleeter](https://github.com/deezer/spleeter)** (MIT License): For audio separation.
-3. **[FFmpeg](https://ffmpeg.org/)** (GPL or LGPL License): For audio and video processing. Users must install FFmpeg separately.
-4. **Python Standard Libraries**: `os`, `shutil`, `zipfile`, `subprocess`, and others.
+1. **[Demucs](https://github.com/facebookresearch/demucs)** (MIT): audio separation.
+2. **[yt-dlp](https://github.com/yt-dlp/yt-dlp)** (Unlicense): downloads from YouTube. Keep it updated, YouTube changes often.
+3. **[FFmpeg](https://ffmpeg.org/)** (GPL or LGPL): audio and video conversion, installed separately (already on Colab).
 
-> **Note**: The repository does not bundle FFmpeg binaries. Users are responsible for ensuring FFmpeg is installed and complies with its license.
+> The repository does not bundle FFmpeg binaries.
 
 ---
 
