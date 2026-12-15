@@ -4,7 +4,7 @@ Everything that can be tested without a notebook (texts, themes, HTML
 rendering, previews) is a plain function. ``build_ui()`` assembles the
 ipywidgets around them.
 
-Languages: English, Italian, German, French, Spanish, Portuguese. Themes: ``dark`` (default)
+Languages: English, Italian, German, French, Spanish, Portuguese, Chinese (Simplified), Arabic (right to left). Themes: ``dark`` (default)
 and ``light``. To add a language, add one entry to ``STRINGS`` and
 ``STEM_LABELS``; a test checks that no key is missing.
 """
@@ -23,8 +23,9 @@ from typing import Callable, Dict, List, Optional, Tuple
 import audio_extractor as ae
 
 __all__ = [
-    "LANGS", "THEMES", "STRINGS", "STEM_LABELS", "DEFAULT_LANG", "DEFAULT_THEME",
-    "tr", "stem_label", "format_duration", "build_css", "list_stems",
+    "LANGS", "RTL_LANGS", "THEMES", "STRINGS", "STEM_LABELS", "DEFAULT_LANG", "DEFAULT_THEME",
+    "tr", "stem_label", "format_duration", "is_rtl", "match_language",
+    "detect_browser_language", "build_css", "list_stems",
     "make_preview_data_uri", "render_header", "render_step_label", "render_hint",
     "render_progress_html", "render_error_html", "render_result_html", "build_ui",
 ]
@@ -32,7 +33,8 @@ __all__ = [
 DEFAULT_LANG = "en"
 DEFAULT_THEME = "dark"
 LANGS = {"en": "English", "it": "Italiano", "de": "Deutsch", "fr": "Français",
-         "es": "Español", "pt": "Português"}
+         "es": "Español", "pt": "Português", "zh": "中文", "ar": "العربية"}
+RTL_LANGS = frozenset({"ar"})  # written right to left
 PREVIEW_SECONDS = 60
 
 # --------------------------------------------------------------------------
@@ -76,6 +78,8 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "err_failed": "Something went wrong. Check the details below and try again.",
         "err_details": "Details",
         "upload": "Choose file",
+        "unit_min": "min",
+        "unit_sec": "s",
     },
     "it": {
         "title": "Separa le tracce audio",
@@ -113,6 +117,8 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "err_failed": "Qualcosa è andato storto. Guarda i dettagli qui sotto e riprova.",
         "err_details": "Dettagli",
         "upload": "Scegli file",
+        "unit_min": "min",
+        "unit_sec": "s",
     },
     "de": {
         "title": "Audiospuren trennen",
@@ -150,6 +156,8 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "err_failed": "Etwas ist schiefgelaufen. Sieh dir unten die Details an und versuche es erneut.",
         "err_details": "Details",
         "upload": "Datei wählen",
+        "unit_min": "min",
+        "unit_sec": "s",
     },
     "fr": {
         "title": "Séparer les pistes audio",
@@ -187,6 +195,8 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "err_failed": "Une erreur s'est produite. Consulte les détails ci-dessous et réessaie.",
         "err_details": "Détails",
         "upload": "Choisir un fichier",
+        "unit_min": "min",
+        "unit_sec": "s",
     },
     "es": {
         "title": "Separar pistas de audio",
@@ -224,6 +234,8 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "err_failed": "Algo salió mal. Mira los detalles de abajo e inténtalo de nuevo.",
         "err_details": "Detalles",
         "upload": "Elegir archivo",
+        "unit_min": "min",
+        "unit_sec": "s",
     },
     "pt": {
         "title": "Separar faixas de áudio",
@@ -261,6 +273,86 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "err_failed": "Algo deu errado. Veja os detalhes abaixo e tente de novo.",
         "err_details": "Detalhes",
         "upload": "Escolher arquivo",
+        "unit_min": "min",
+        "unit_sec": "s",
+    },
+    "zh": {
+        "title": "分离音轨",
+        "subtitle": "将人声、鼓、贝斯等分成单独的文件。",
+        "language": "语言",
+        "step_source": "来源",
+        "src_url": "链接",
+        "src_file": "文件",
+        "url_placeholder": "https://www.youtube.com/watch?v=...",
+        "step_stems": "音轨",
+        "stems_2": "2 个音轨",
+        "stems_4": "4 个音轨",
+        "stems_6": "6 个音轨",
+        "hint_2": "人声和伴奏，适合卡拉OK。",
+        "hint_4": "人声、鼓、贝斯和其他乐器。",
+        "hint_6": "在四个音轨的基础上增加吉他和钢琴。",
+        "step_format": "格式",
+        "fmt_wav": "WAV（最佳音质）",
+        "fmt_mp3": "MP3（体积更小）",
+        "go": "分离音频",
+        "legal": "请只使用你拥有权利的内容。",
+        "theme_dark": "深色",
+        "theme_light": "浅色",
+        "stage_prepare": "正在准备音频…",
+        "stage_separate": "正在分离音轨，这一步最耗时…",
+        "stage_convert": "正在转换为 MP3…",
+        "stage_zip": "正在打包文件…",
+        "stage_done": "完成",
+        "done_in": "已完成，用时 {time}",
+        "preview_note": "试听只播放前 {seconds} 秒，下载的文件包含完整音轨。",
+        "download_zip": "下载 ZIP",
+        "err_empty_url": "请先输入链接。",
+        "err_invalid_url": "这个链接似乎无效，请检查后重试。",
+        "err_no_file": "请先选择要上传的文件。",
+        "err_failed": "出了点问题。请查看下面的详细信息，然后重试。",
+        "err_details": "详细信息",
+        "upload": "选择文件",
+        "unit_min": "分钟",
+        "unit_sec": "秒",
+    },
+    "ar": {
+        "title": "فصل المسارات الصوتية",
+        "subtitle": "الغناء والطبول والباس وغيرها في ملفات منفصلة.",
+        "language": "اللغة",
+        "step_source": "المصدر",
+        "src_url": "رابط",
+        "src_file": "ملف",
+        "url_placeholder": "https://www.youtube.com/watch?v=...",
+        "step_stems": "المسارات",
+        "stems_2": "مساران",
+        "stems_4": "4 مسارات",
+        "stems_6": "6 مسارات",
+        "hint_2": "الغناء والموسيقى المصاحبة. مثالي للكاريوكي.",
+        "hint_4": "الغناء والطبول والباس وآلات أخرى.",
+        "hint_6": "يضيف الغيتار والبيانو إلى المسارات الأربعة.",
+        "step_format": "الصيغة",
+        "fmt_wav": "WAV (أعلى جودة)",
+        "fmt_mp3": "MP3 (حجم أصغر)",
+        "go": "فصل الصوت",
+        "legal": "استخدم فقط المحتوى الذي تملك حقوقه.",
+        "theme_dark": "داكن",
+        "theme_light": "فاتح",
+        "stage_prepare": "جارٍ تجهيز الصوت…",
+        "stage_separate": "جارٍ فصل المسارات. هذه أطول خطوة…",
+        "stage_convert": "جارٍ التحويل إلى MP3…",
+        "stage_zip": "جارٍ تجهيز الملفات…",
+        "stage_done": "تم",
+        "done_in": "تم في {time}",
+        "preview_note": "المعاينة تشغّل أول {seconds} ثانية فقط. يحتوي التنزيل على المسارات كاملة.",
+        "download_zip": "تنزيل ZIP",
+        "err_empty_url": "أدخل رابطًا أولًا.",
+        "err_invalid_url": "يبدو أن هذا الرابط غير صالح. تحقق منه وحاول مرة أخرى.",
+        "err_no_file": "اختر ملفًا للرفع أولًا.",
+        "err_failed": "حدث خطأ ما. اطّلع على التفاصيل أدناه وحاول مرة أخرى.",
+        "err_details": "التفاصيل",
+        "upload": "اختيار ملف",
+        "unit_min": "د",
+        "unit_sec": "ث",
     },
 }
 
@@ -277,6 +369,10 @@ STEM_LABELS: Dict[str, Dict[str, str]] = {
            "bass": "Bajo", "guitar": "Guitarra", "piano": "Piano", "other": "Otro"},
     "pt": {"vocals": "Voz", "no_vocals": "Base instrumental", "drums": "Bateria",
            "bass": "Baixo", "guitar": "Guitarra", "piano": "Piano", "other": "Outro"},
+    "zh": {"vocals": "人声", "no_vocals": "伴奏", "drums": "鼓",
+           "bass": "贝斯", "guitar": "吉他", "piano": "钢琴", "other": "其他"},
+    "ar": {"vocals": "الغناء", "no_vocals": "الموسيقى المصاحبة", "drums": "الطبول",
+           "bass": "الباس", "guitar": "الغيتار", "piano": "البيانو", "other": "أخرى"},
 }
 
 STEM_ORDER = ["vocals", "no_vocals", "drums", "bass", "guitar", "piano", "other"]
@@ -294,10 +390,47 @@ def stem_label(lang: str, stem: str) -> str:
     return table.get(stem, stem.replace("_", " ").capitalize())
 
 
-def format_duration(seconds: float) -> str:
+def format_duration(seconds: float, lang: str = DEFAULT_LANG) -> str:
     seconds = max(0, int(round(seconds)))
     minutes, sec = divmod(seconds, 60)
-    return f"{minutes} min {sec} s" if minutes else f"{sec} s"
+    unit_s = tr(lang, "unit_sec")
+    if not minutes:
+        return f"{sec} {unit_s}"
+    return f"{minutes} {tr(lang, 'unit_min')} {sec} {unit_s}"
+
+
+def is_rtl(lang: str) -> bool:
+    return lang in RTL_LANGS
+
+
+def match_language(tags, supported=None, default: str = DEFAULT_LANG) -> str:
+    """Pick a supported language from a browser language list.
+
+    ``tags`` is e.g. ``"fr-CH,fr;q=0.9,en;q=0.8"`` (or a list). The first tag
+    whose primary part is supported wins; anything else gives ``default``.
+    """
+    supported = supported or LANGS
+    if not tags:
+        return default
+    parts = tags.split(",") if isinstance(tags, str) else list(tags)
+    for part in parts:
+        tag = str(part).split(";")[0].strip().lower().replace("_", "-")
+        primary = tag.split("-")[0]
+        if primary in supported:
+            return primary
+    return default
+
+
+def detect_browser_language(eval_js: Optional[Callable[[str], str]] = None) -> str:
+    """Language of the user's browser (Colab), or English if it can't be read."""
+    try:
+        if eval_js is None:
+            from google.colab import output  # only exists on Colab
+            eval_js = output.eval_js
+        tags = eval_js("navigator.languages ? navigator.languages.join(',') : navigator.language")
+    except Exception:
+        return DEFAULT_LANG
+    return match_language(tags)
 
 
 # --------------------------------------------------------------------------
@@ -363,6 +496,8 @@ def build_css(theme: str = DEFAULT_THEME) -> str:
 .ae-stem b{{font-size:14px;font-weight:600;width:96px;flex:none}}
 .ae-stem audio{{flex:1;min-width:0;height:34px}}
 .ae-note{{font-size:12px;color:{c['muted']};margin:8px 0 0}}
+.ae-root.ae-rtl{{direction:rtl;text-align:right}}
+.ae-rtl .ae-input input{{direction:ltr;text-align:left}}
 """
 
 
@@ -405,7 +540,7 @@ def render_error_html(lang: str, message_key: str, details: str = "") -> str:
 def render_result_html(lang: str, tracks: Dict[str, List[Tuple[str, Optional[str]]]],
                        elapsed: float) -> str:
     """``tracks`` maps a track name to [(stem name, audio data URI or None)]."""
-    out = [f'<p class="ae-ok">{_e(tr(lang, "done_in", time=format_duration(elapsed)))}</p>',
+    out = [f'<p class="ae-ok">{_e(tr(lang, "done_in", time=format_duration(elapsed, lang)))}</p>',
            '<div class="ae-bar ok"><i style="width:100%"></i></div>']
     for track, stems in tracks.items():
         out.append(f'<div class="ae-track">{_e(track)}</div>')
@@ -453,13 +588,16 @@ def make_preview_data_uri(wav, seconds: int = PREVIEW_SECONDS,
 # Widgets
 # --------------------------------------------------------------------------
 
-def build_ui(default_lang: str = DEFAULT_LANG, default_theme: str = DEFAULT_THEME,
+def build_ui(default_lang: str = "auto", default_theme: str = DEFAULT_THEME,
              work_dir: str = "/content/work", upload_dir: str = "/content/uploads",
              zip_dir: str = "/content", pipeline: Optional[Callable] = None,
-             downloader: Optional[Callable[[str], None]] = None, show: bool = True):
+             downloader: Optional[Callable[[str], None]] = None, show: bool = True,
+             language_detector: Optional[Callable[[], str]] = None):
     """Create the interface. Returns a namespace with ``root`` and the widgets.
 
-    ``pipeline`` and ``downloader`` can be replaced (used by the tests).
+    ``default_lang="auto"`` uses the browser language (English if unknown or
+    unsupported). ``pipeline``, ``downloader`` and ``language_detector`` can be
+    replaced (used by the tests).
     """
     import ipywidgets as w
 
@@ -469,6 +607,8 @@ def build_ui(default_lang: str = DEFAULT_LANG, default_theme: str = DEFAULT_THEM
             from google.colab import files  # only exists on Colab
             files.download(path)
 
+    if default_lang == "auto":
+        default_lang = (language_detector or detect_browser_language)()
     state = SimpleNamespace(lang=default_lang if default_lang in LANGS else DEFAULT_LANG,
                             theme=default_theme if default_theme in THEMES else DEFAULT_THEME,
                             zip_path=None)
@@ -524,6 +664,10 @@ def build_ui(default_lang: str = DEFAULT_LANG, default_theme: str = DEFAULT_THEM
         css.value = f"<style>{build_css(state.theme)}</style>"
 
     def apply_texts() -> None:
+        if is_rtl(state.lang):
+            root.add_class("ae-rtl")
+        else:
+            root.remove_class("ae-rtl")
         header.value = render_header(state.lang)
         lbl1.value = render_step_label(state.lang, 1, "step_source")
         lbl2.value = render_step_label(state.lang, 2, "step_stems")

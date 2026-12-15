@@ -44,7 +44,7 @@ def test_languages_declared_match_tables():
 
 
 def test_supported_languages():
-    assert list(ui.LANGS) == ["en", "it", "de", "fr", "es", "pt"]
+    assert list(ui.LANGS) == ["en", "it", "de", "fr", "es", "pt", "zh", "ar"]
 
 
 def test_translations_are_actually_translated():
@@ -59,8 +59,42 @@ def test_translations_are_actually_translated():
 @pytest.mark.parametrize("lang", list(ui.LANGS))
 def test_every_language_renders_a_full_result_and_error(lang):
     out = ui.render_result_html(lang, {"Song": [("vocals", None), ("no_vocals", None)]}, 65)
-    assert ui.stem_label(lang, "vocals") in out and "1 min 5 s" in out
+    assert ui.stem_label(lang, "vocals") in out and ui.format_duration(65, lang) in out
     assert ui.tr(lang, "err_failed") in ui.render_error_html(lang, "err_failed").replace("&#x27;", "'")
+
+
+def test_format_duration_is_localised():
+    assert ui.format_duration(72, "en") == "1 min 12 s"
+    assert ui.format_duration(72, "zh") == "1 分钟 12 秒"
+    assert ui.format_duration(5, "ar") == "5 ث"
+
+
+@pytest.mark.parametrize("tags,expected", [
+    ("it-IT", "it"), ("pt-BR", "pt"), ("zh-Hant-TW", "zh"), ("zh-CN", "zh"), ("ar-EG", "ar"),
+    ("fr-CH,de;q=0.8,en;q=0.5", "fr"), ("ja,ko", "en"), ("ja,de-AT", "de"), ("EN-us", "en"),
+    ("de_DE", "de"), ("", "en"), (None, "en"), (["es-MX", "en"], "es"), ("xx-YY", "en"),
+])
+def test_match_language(tags, expected):
+    assert ui.match_language(tags) == expected
+
+
+def test_detect_browser_language():
+    assert ui.detect_browser_language(lambda js: "de-CH,de,en") == "de"
+    assert ui.detect_browser_language(lambda js: "ja") == "en"
+    assert ui.detect_browser_language(lambda js: None) == "en"
+
+    def broken(js):
+        raise RuntimeError("no frontend")
+    assert ui.detect_browser_language(broken) == "en"
+
+
+def test_detect_browser_language_outside_colab_is_english():
+    assert ui.detect_browser_language() == "en"  # google.colab is not installed here
+
+
+def test_rtl_languages():
+    assert ui.is_rtl("ar") and not ui.is_rtl("en") and not ui.is_rtl("zh")
+    assert ".ae-rtl" in ui.build_css("dark") and "direction:rtl" in ui.build_css("light")
 
 
 def test_no_empty_strings():
@@ -289,6 +323,31 @@ def test_ui_theme_switch_changes_css(make_ui):
     u.theme.value = "light"
     assert ui.THEMES["light"]["bg"] in u.css.value
     assert ui.THEMES["dark"]["surface"] not in u.css.value
+
+
+def test_ui_default_is_auto_detected_from_the_browser(make_ui):
+    u, _ = make_ui(language_detector=lambda: "fr")
+    assert u.state.lang == "fr" and u.go.description == ui.tr("fr", "go")
+    u, _ = make_ui(language_detector=lambda: "ja")           # unsupported -> English
+    assert u.state.lang == "en"
+    u, _ = make_ui(default_lang="it", language_detector=lambda: "fr")  # explicit wins
+    assert u.state.lang == "it"
+
+
+def test_ui_without_colab_defaults_to_english(make_ui):
+    u, _ = make_ui()
+    assert u.state.lang == "en"
+
+
+def test_ui_right_to_left_is_toggled(make_ui):
+    u, _ = make_ui()
+    assert "ae-rtl" not in u.root._dom_classes
+    u.lang.value = "ar"
+    assert "ae-rtl" in u.root._dom_classes
+    u.lang.value = "zh"
+    assert "ae-rtl" not in u.root._dom_classes
+    u2, _ = make_ui(default_lang="ar")
+    assert "ae-rtl" in u2.root._dom_classes
 
 
 def test_ui_default_language_and_theme_can_be_set(make_ui):

@@ -13,7 +13,7 @@ A Python-based tool to extract and process audio from videos or music files, pow
    - **4 stems**: vocals, drums, bass, other
    - **6 stems**: vocals, drums, bass, guitar, piano, other
 3. **Output**: WAV, or MP3 (44.1 kHz, 192 kbps). One folder per song, bundled in a ZIP.
-4. **Modern interface**: three clear steps, a progress bar, audio previews of every stem and a one-click ZIP download. Available in **English, Italian, German, French, Spanish and Portuguese** (to add another language, add one block of texts in `audio_extractor_ui.py`; a test checks that none is missing), with a **dark** (default) or **light** theme, both switchable from the top of the interface.
+4. **Modern interface**: three clear steps, a progress bar, audio previews of every stem and a one-click ZIP download. Available in **English, Italian, German, French, Spanish, Portuguese, Chinese (Simplified) and Arabic (right to left)**. It starts in your browser language, or in English if that language is not available (to add another language, add one block of texts in `audio_extractor_ui.py`; a test checks that none is missing), with a **dark** (default) or **light** theme, both switchable from the top of the interface.
 5. **Tested**: the processing logic (`audio_extractor.py`) and the interface logic (`audio_extractor_ui.py`) are covered by an automated test suite.
 
 > Spleeter was replaced by Demucs: Spleeter is no longer maintained and its TensorFlow/NumPy requirements break on current Colab. A GPU runtime (Colab: *Runtime > Change runtime type*) is much faster; CPU works too.
@@ -24,7 +24,7 @@ A Python-based tool to extract and process audio from videos or music files, pow
 
 ### 1. Google Colab
 1. Open `Audio_Extractor_and_Spleeter.ipynb` in [Colab](https://colab.research.google.com/github/solimena/Audio-Extractor-Spleeter/blob/main/Audio_Extractor_and_Spleeter.ipynb).
-2. Run the setup cell, then the interface cell. To start in Italian or in the light theme, change `default_lang="it"` (also `de`, `fr`, `es`, `pt`) / `default_theme="light"` in the second cell.
+2. Run the setup cell, then the interface cell. The language is picked from your browser. To force one, or to start in the light theme, change `default_lang="it"` (also `en`, `de`, `fr`, `es`, `pt`, `zh`, `ar`) / `default_theme="light"` in the second cell.
 3. Choose link or file, the number of stems and the format, then press **Separate audio** and listen to the previews.
 4. Press **Download ZIP**.
 
